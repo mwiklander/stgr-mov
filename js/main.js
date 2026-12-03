@@ -393,6 +393,13 @@
   }, true);
   addEventListener('keyup', e => { keys[e.code] = false; });
   addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+  // A page opened from the Terminal can leave keyboard focus in the browser's address bar.
+  const focusHint = document.getElementById('focus');
+  const checkFocus = () => { focusHint.hidden = document.hasFocus(); };
+  addEventListener('focus', checkFocus);
+  addEventListener('blur', checkFocus);
+  focusHint.addEventListener('click', () => focus());
+  setInterval(checkFocus, 500);
   let resizeTimer = 0;
   addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(setup, 150); });
 

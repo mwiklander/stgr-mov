@@ -21,6 +21,7 @@
   details { margin-top: 8px; color: #ccc; }
   summary { cursor: pointer; color: #fff; }
   kbd { padding: 0 4px; border: 1px solid #666; border-radius: 3px; font: 11px ui-monospace, monospace; }
+  #focus { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: rgba(0, 0, 0, 0.85); font-size: 14px; cursor: pointer; }
   #error { position: fixed; inset: 40% 20% auto; padding: 16px; background: #400; border: 1px solid #f66; border-radius: 8px; }
 </style>
 </head>
@@ -43,6 +44,7 @@
       <kbd>V</kbd> depth map · <kbd>G</kbd> guides · <kbd>R</kbd> new dots · <kbd>H</kbd> hide this panel</p>
   </details>
 </div>
+<div id="focus" hidden>Click the picture so it gets the arrow keys</div>
 <div id="error" hidden></div>
 <script src="js/mat4.js"></script>
 <script src="js/world.js"></script>
