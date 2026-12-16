@@ -15,6 +15,7 @@
     ['world', 'World-anchored (tracked)'],
     ['screen', 'Screen-anchored (classic)'],
     ['random', 'Fresh random every frame'],
+    ['smooth', 'Smooth depth (GPU)'],
   ];
   const DEFAULTS = {
     mode: 'world', palette: 0, dot: innerWidth > 1800 ? 3 : 2, period: 140, depth: 0.3, stability: 3,
@@ -98,16 +99,26 @@
   const movers = world.dynamic.map(d => Object.assign(mesh(d.verts), { model: d.model, prev: null }));
   const sky = mesh(sphere(900, 24, 12));
 
-  let W = 0, H = 0, fbo = null, fboTex = null, fboDepth = null, pixels = null, image = null, image32 = null, proj = null;
+  let W = 0, H = 0, scale = 1, fbo = null, fboTex = null, fboDepth = null, pixels = null, image = null, image32 = null, proj = null;
   const sirds = new SirdsPool(Math.max(1, Math.min(8, (navigator.hardwareConcurrency || 4) - 1)));
+  const gpu = new GpuSirds(gl, fail);
+  // smooth depth draws straight from the WebGL canvas; the other modes paint dots into the 2D canvas
+  gl.canvas.id = 'smooth';
+  view.after(gl.canvas);
+  const isSmooth = () => S.mode === 'smooth';
 
   function setup() {
-    W = Math.max(64, Math.floor(innerWidth / S.dot));
-    H = Math.max(48, Math.floor(innerHeight / S.dot));
-    view.width = W;
-    view.height = H;
-    view.style.width = W * S.dot + 'px';
-    view.style.height = H * S.dot + 'px';
+    const smooth = isSmooth(), canvas = smooth ? gl.canvas : view;
+    // CSS pixels per canvas pixel: one dot per pixel on the CPU, the screen's own pixels for smooth depth
+    scale = smooth ? 1 / Math.min(2, devicePixelRatio || 1) : S.dot;
+    W = Math.max(64, Math.floor(innerWidth / scale));
+    H = Math.max(48, Math.floor(innerHeight / scale));
+    canvas.width = W;
+    canvas.height = H;
+    canvas.style.width = W * scale + 'px';
+    canvas.style.height = H * scale + 'px';
+    view.style.display = smooth ? 'none' : 'block';
+    gl.canvas.style.display = smooth ? 'block' : 'none';
 
     if (fbo) { gl.deleteFramebuffer(fbo); gl.deleteTexture(fboTex); gl.deleteRenderbuffer(fboDepth); }
     fboTex = gl.createTexture();
@@ -124,11 +135,14 @@
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, fboDepth);
     if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) fail('Could not create the float render target.');
 
-    pixels = new Float32Array(W * H * 4);
-    image = ctx.createImageData(W, H);
-    image32 = new Uint32Array(image.data.buffer);
+    if (smooth) gpu.resize(W, H);
+    else {
+      pixels = new Float32Array(W * H * 4);
+      image = ctx.createImageData(W, H);
+      image32 = new Uint32Array(image.data.buffer);
+      sirds.resize(W, H);
+    }
     proj = M4.perspective(58 * Math.PI / 180, W / H, 0.1, 2000);
-    sirds.resize(W, H);
     prevVP = null;
     positionGuides();
   }
@@ -150,6 +164,7 @@
       table[i] = c;
     }
     sirds.reset();
+    gpu.setPalette(p.colors.map(h => [1, 3, 5].map(i => parseInt(h.substr(i, 2), 16) / 255)), table);
   }
 
   // ---- camera, input, guided tour ----
@@ -196,7 +211,7 @@
   // ---- frame ----
 
   let prevVP = null, prevSky = null;
-  const stats = { fps: 0, ms: 0, kept: NaN, broken: 0, changed: NaN, renewed: NaN };
+  const stats = { fps: 0, ms: 0, kept: NaN, broken: 0, changed: NaN, renewed: NaN, passes: 0 };
 
   function render() {
     const { translate: T, chain } = M4;
@@ -225,7 +240,7 @@
       draw(m, M4.multiply(VP, model), M4.multiply(prevVP, m.prev || model));
       m.prev = model;
     }
-    gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, pixels);
+    if (!isSmooth()) gl.readPixels(0, 0, W, H, gl.RGBA, gl.FLOAT, pixels);
     prevVP = VP;
     prevSky = skyM;
   }
@@ -248,6 +263,13 @@
     time += dt;
     move(dt);
     render();
+    if (isSmooth()) {
+      stats.passes = gpu.run(fboTex, { E: 2 * S.period / scale, mu: S.depth, dot: S.dot / scale, hsr: S.hsr, hsrStep: 1 / scale, showDepth: S.depthView });
+      stats.fps += ((dt > 0 ? 1 / dt : 0) - stats.fps) * 0.1;
+      showStats();
+      requestAnimationFrame(frame);
+      return;
+    }
     const t0 = performance.now(), size = W * H;
     const r = await sirds.run(pixels, {
       mode: S.mode, K, table, hsr: S.hsr, refresh: S.refresh, renew: S.renew,
@@ -280,11 +302,11 @@
   }
 
   const CONTROLS = [
-    { key: 'mode', label: 'Dots', type: 'select', options: MODES },
+    { key: 'mode', label: 'Dots', type: 'select', options: MODES, then: modeChanged },
     { key: 'palette', label: 'Colours', type: 'select', options: PALETTES.map((p, i) => [i, p.name]), num: true, then: buildPalette },
-    { key: 'stability', label: 'Link strictness', min: 0.5, max: 10, step: 0.25, fmt: v => v >= 10 ? '∞ (never break)' : v.toFixed(2) },
-    { key: 'renew', label: 'Chain renewal', min: 0, max: 3, step: 0.1, fmt: v => v.toFixed(1) + '×' },
-    { key: 'refresh', label: 'Dot refresh', min: 0, max: 0.05, step: 0.0025, fmt: v => (v * 100).toFixed(2) + ' %/frame' },
+    { key: 'stability', label: 'Link strictness', min: 0.5, max: 10, step: 0.25, fmt: v => v >= 10 ? '∞ (never break)' : v.toFixed(2), cpu: true },
+    { key: 'renew', label: 'Chain renewal', min: 0, max: 3, step: 0.1, fmt: v => v.toFixed(1) + '×', cpu: true },
+    { key: 'refresh', label: 'Dot refresh', min: 0, max: 0.05, step: 0.0025, fmt: v => (v * 100).toFixed(2) + ' %/frame', cpu: true },
     { key: 'period', label: 'Pattern width', min: 70, max: 280, step: 2, fmt: v => v + ' px', then: positionGuides },
     { key: 'depth', label: 'Depth strength', min: 0.1, max: 0.6, step: 0.01, fmt: v => v.toFixed(2) },
     { key: 'dot', label: 'Dot size', min: 1, max: 5, step: 1, fmt: v => v + ' px', then: setup },
@@ -330,13 +352,14 @@
       else row.append(name, input);
       if (out) row.append(out);
       box.append(row);
-      inputs[c.key] = { c, input, out };
+      inputs[c.key] = { c, input, out, row };
     }
     syncPanel();
   }
 
   function syncPanel() {
-    for (const { c, input, out } of Object.values(inputs)) {
+    for (const { c, input, out, row } of Object.values(inputs)) {
+      row.style.display = c.cpu && isSmooth() ? 'none' : '';
       if (c.type === 'check') input.checked = S[c.key];
       else input.value = S[c.key];
       if (out) out.textContent = c.fmt(S[c.key]);
@@ -348,9 +371,20 @@
   let statsTick = 0;
   function showStats() {
     if (++statsTick % 10 || panel.hidden) return;
+    if (isSmooth()) {
+      statsEl.innerHTML = `<b>${stats.fps.toFixed(0)}</b> fps · GPU, ${stats.passes} strip passes · ${W}×${H}${tour ? ' · <b>TOUR</b>' : ''}<br>` +
+        'depth is continuous; dots only move where depth changes';
+      return;
+    }
     statsEl.innerHTML =
       `<b>${stats.fps.toFixed(0)}</b> fps · stereo ${stats.ms.toFixed(1)} ms on ${sirds.threads} thread${sirds.threads > 1 ? 's' : ''} · ${W}×${H}${tour ? ' · <b>TOUR</b>' : ''}<br>` +
       `dots kept <b>${pct(stats.kept)}</b> · links broken <b>${pct(stats.broken)}</b><br>chains renewed ${pct(stats.renewed)} · pixels changed ${pct(stats.changed)}`;
+  }
+
+  let wasSmooth = isSmooth();
+  function modeChanged() {
+    if (isSmooth() !== wasSmooth) { wasSmooth = isSmooth(); setup(); }
+    syncPanel();
   }
 
   function set(key, value) {
@@ -370,12 +404,13 @@
       case 'Digit1': set('mode', 'world'); break;
       case 'Digit2': set('mode', 'screen'); break;
       case 'Digit3': set('mode', 'random'); break;
+      case 'Digit4': set('mode', 'smooth'); break;
       case 'KeyP': set('palette', (S.palette + 1) % PALETTES.length); break;
       case 'KeyT': if (tour) tour = false; else startTour(); break;
       case 'KeyH': set('panel', !S.panel); break;
       case 'KeyV': set('depthView', !S.depthView); break;
       case 'KeyG': set('guides', !S.guides); break;
-      case 'KeyR': sirds.reset(); break;
+      case 'KeyR': sirds.reset(); gpu.newDots(); break;
       case 'Minus': set('dot', clamp(S.dot - 1, ctl('dot'))); break;
       case 'Equal': set('dot', clamp(S.dot + 1, ctl('dot'))); break;
       case 'BracketLeft': set('period', clamp(S.period - 4, ctl('period'))); break;

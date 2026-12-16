@@ -6,7 +6,7 @@
 <title>Stereogram Walker</title>
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: #eee; }
-  #view { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #view, #smooth { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
   #guides { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; justify-content: space-between; pointer-events: none; }
   #guides span { width: 10px; height: 10px; margin: 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #000; }
   #panel { position: fixed; top: 10px; left: 10px; width: 320px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.82); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
@@ -39,7 +39,7 @@
       eyes relaxed.</p>
     <p><kbd>↑</kbd><kbd>↓</kbd> walk · <kbd>←</kbd><kbd>→</kbd> turn · <kbd>A</kbd><kbd>D</kbd> sidestep ·
       <kbd>Shift</kbd> run · <kbd>T</kbd> tour<br>
-      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> dot mode · <kbd>P</kbd> colours · <kbd>N</kbd><kbd>M</kbd> link strictness<br>
+      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> dot mode · <kbd>P</kbd> colours · <kbd>N</kbd><kbd>M</kbd> link strictness<br>
       <kbd>[</kbd><kbd>]</kbd> pattern width · <kbd>,</kbd><kbd>.</kbd> depth · <kbd>-</kbd><kbd>=</kbd> dot size<br>
       <kbd>V</kbd> depth map · <kbd>G</kbd> guides · <kbd>R</kbd> new dots · <kbd>H</kbd> hide this panel</p>
   </details>
@@ -49,6 +49,7 @@
 <script src="js/mat4.js"></script>
 <script src="js/world.js"></script>
 <script src="js/sirds.js"></script>
+<script src="js/gpusirds.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

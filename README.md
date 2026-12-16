@@ -29,7 +29,7 @@ If it is hard to lock on, try changing the pattern width with `[` `]`.
 |---|---|
 | `↑` `↓` / `←` `→` | walk / turn (`A` `D` sidestep, `Shift` run) |
 | `T` | guided tour |
-| `1` `2` `3` | dot mode: world-anchored / screen-anchored / fresh random |
+| `1` `2` `3` `4` | dot mode: world-anchored / screen-anchored / fresh random / smooth depth |
 | `P` | colour palette |
 | `N` `M` | link strictness |
 | `[` `]`, `,` `.`, `-` `=` | pattern width, depth strength, dot size |
@@ -69,10 +69,29 @@ the share of unfused points, *chains renewed* how much fresh randomness was inje
 how much the screen changes. Switch to mode `2` (pattern fixed to the screen, the usual way to animate a
 SIRDS) or `3` (new noise every frame) to compare.
 
+## Smooth depth (mode 4)
+
+Modes 1–3 link whole pixels, so depth only comes in as many steps as there are whole-pixel separations: about
+a dozen with the default settings. The world then looks like flat cardboard layers. Mode 4 builds the
+stereogram on the GPU instead, at the screen's own resolution, with separations that fall between pixels:
+
+1. One pass works out every pixel's separation from the depth map and runs the same hidden-surface test.
+2. Every pixel carries a pattern coordinate. Strip by strip from the left, each pixel copies the coordinate
+   from one separation to its left, interpolating between the two pixels it lands between.
+3. The last pass looks up the random-dot pattern at that coordinate and blends the two dots a pixel straddles,
+   so dot edges sit at their exact sub-pixel positions in both eyes.
+
+Depth is continuous: a decoder that searches for the best-matching separation gets within 0.05 px of the true
+one on open ground, against up to half a pixel for whole-pixel links. A frame takes about 4–6 ms at 2048×1536
+on an M1 Max. The dots are a function of the current depth map only, so anything whose depth doesn't change
+(flat ground, the sky) keeps exactly the same dots, and a surface that comes nearer makes its dots slide
+smoothly instead of flickering. Steep, grazing surfaces stretch their dots into short streaks, as in any SIRDS.
+
 ## Code
 
 - `js/world.js`: procedural landscape (terrain, forest, village, stone circle, windmill, tower, lake) and collisions
 - `js/sirds.js`: stereogram generator (`Sirds`) and the Web Worker pool (`SirdsPool`)
+- `js/gpusirds.js`: smooth-depth stereogram on the GPU (`GpuSirds`)
 - `js/main.js`: WebGL depth/motion pass, camera and tour, UI
 - `js/mat4.js`: matrix helpers
 
