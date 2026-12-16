@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stereogram Walker</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; font: 13px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; color: #eee; }
+  #view, #smooth { display: block; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #guides { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); display: flex; justify-content: space-between; pointer-events: none; }
+  #guides span { width: 10px; height: 10px; margin: 0 -5px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 3px #000; }
+  #panel { position: fixed; top: 10px; left: 10px; width: 320px; padding: 10px 12px; border-radius: 8px; background: rgba(0, 0, 0, 0.82); box-shadow: 0 2px 12px rgba(0, 0, 0, 0.6); }
+  #panel h1 { margin: 0 0 6px; font-size: 15px; }
+  #stats { margin-bottom: 8px; color: #bbb; font-variant-numeric: tabular-nums; }
+  #stats b { color: #fff; }
+  .row { display: grid; grid-template-columns: 110px 1fr 92px; align-items: center; gap: 6px; margin: 3px 0; }
+  .row select { grid-column: 2 / 4; }
+  .row.check { display: flex; }
+  .row output { color: #bbb; font-variant-numeric: tabular-nums; }
+  .row input[type=range] { width: 100%; }
+  details { margin-top: 8px; color: #ccc; }
+  summary { cursor: pointer; color: #fff; }
+  kbd { padding: 0 4px; border: 1px solid #666; border-radius: 3px; font: 11px ui-monospace, monospace; }
+  #focus { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); padding: 10px 16px; border-radius: 8px; background: rgba(0, 0, 0, 0.85); font-size: 14px; cursor: pointer; }
+  #error { position: fixed; inset: 40% 20% auto; padding: 16px; background: #400; border: 1px solid #f66; border-radius: 8px; }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div id="guides"><span></span><span></span></div>
+<div id="panel">
+  <h1>Stereogram Walker</h1>
+  <div id="stats"></div>
+  <div id="controls"></div>
+  <details open>
+    <summary>How to view &amp; keys</summary>
+    <p>Look <i>through</i> the screen (wall-eyed / parallel viewing) until the two guide dots at the top become
+      three. Then hold that and let the picture sharpen. <kbd>T</kbd> starts a guided walk so you can keep your
+      eyes relaxed.</p>
+    <p><kbd>↑</kbd><kbd>↓</kbd> walk · <kbd>←</kbd><kbd>→</kbd> turn · <kbd>A</kbd><kbd>D</kbd> sidestep ·
+      <kbd>Shift</kbd> run · <kbd>T</kbd> tour<br>
+      <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd> dot mode · <kbd>P</kbd> colours · <kbd>N</kbd><kbd>M</kbd> link strictness<br>
+      <kbd>[</kbd><kbd>]</kbd> pattern width · <kbd>,</kbd><kbd>.</kbd> depth · <kbd>-</kbd><kbd>=</kbd> dot size<br>
+      <kbd>V</kbd> depth map · <kbd>G</kbd> guides · <kbd>R</kbd> new dots · <kbd>H</kbd> hide this panel</p>
+  </details>
+</div>
+<div id="focus" hidden>Click the picture so it gets the arrow keys</div>
+<div id="error" hidden></div>
+<script src="js/mat4.js"></script>
+<script src="js/world.js"></script>
+<script src="js/sirds.js"></script>
+<script src="js/gpusirds.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
